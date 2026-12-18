@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#072519">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arman ki Shadi">
 <title>Rana Arman's wedding</title>
 <meta name="claude:search" content="A modern Pakistani wedding invitation website with separate pages for Mehndi, Barat and Nikah, and Walima in January 2027. Guests open carved Lahori haveli doors, then scroll through painted scenes in arch frames while the mehndi chadar rises, flower-decked barat cars drive past under fireworks, chuhare shower at the nikah and rose petals fall at the walima, all animating on their own, with dholki, dhol and shehnai, and santoor music for each page. Emerald, ivory and gold design with confetti and Urdu calligraphy, like a digital shaadi card.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -277,7 +282,11 @@ h3{font-size:clamp(24px,3vw,32px)}
 .names i,.dulha .ur,.hosts .hk{font-family:"Noto Nastaliq Urdu",serif;line-height:2}
 .knock{font:600 12px Jost,sans-serif;letter-spacing:.14em;text-transform:uppercase}
 .ar{font-family:Amiri,serif}.hero h1{font:400 clamp(72px,10vw,124px)/.92 "Alex Brush",Georgia,serif;letter-spacing:0;padding:0 .12em .08em 0;margin:0 0 6px}
-#gate h1,#gate .gname{font-family:"Alex Brush",Georgia,serif;font-weight:400;letter-spacing:0;line-height:1.15;font-size:clamp(54px,9vh,84px)}</style>
+#gate h1,#gate .gname{font-family:"Alex Brush",Georgia,serif;font-weight:400;letter-spacing:0;line-height:1.15;font-size:clamp(54px,9vh,84px)}/* notch / status-bar safe areas when the page fills the whole screen */
+html{background:#072519}
+.top{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+#gate{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:fullscreen{overflow-y:auto}</style>
 </head>
 <body>
 
@@ -658,6 +667,17 @@ function openGate(){
 $('#enter').addEventListener('click',openGate);
 $('#portal').addEventListener('click',openGate);
 $('#skip').addEventListener('click',closeGate);
+/* phones: the first tap (normally "Open the doors") also takes the page full screen, hiding the browser bar and status bar.
+   Android browsers allow this; iPhones do not, and there the dark green theme-color tints the bars instead. */
+let fsTried=false;
+function goFull(){
+  if(fsTried)return;fsTried=true;
+  if(!matchMedia('(pointer:coarse)').matches)return;
+  const el=document.documentElement,rf=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(!rf||document.fullscreenElement||document.webkitFullscreenElement)return;
+  try{const p=rf.call(el,{navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{})}catch(e){}
+}
+addEventListener('click',goFull,{capture:true});
 if(location.hash&&location.hash!=='#home')gate.hidden=true;
 
 /* ---- mehndi: chadar rises and lowers on its own ---- */
