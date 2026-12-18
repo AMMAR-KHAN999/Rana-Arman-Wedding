@@ -812,13 +812,29 @@ function setStyle(k){
 const snd=$('#snd');
 function paintSnd(){snd.classList.toggle('on',started&&!muted);snd.setAttribute('aria-label',started&&!muted?'Turn music off':'Turn music on')}
 function currentView(){const v=location.hash.slice(1);return views.includes(v)?v:'home'}
-function startMusic(){
-  if(started)return;
-  try{initAudio();ac.resume();started=true;muted=false;setStyle(currentView())}catch(e){}
-  paintSnd();
+/* phones: sound may only start inside a real tap (click / touchend / pointerup), and iPhones on silent mode
+   mute Web Audio unless the page is also playing a media element, so a silent looping <audio> runs alongside */
+let keep=null;
+function silentWav(){const n=8000,b=new ArrayBuffer(44+n*2),d=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)d.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');d.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,16000,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*2,true);
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+function unlock(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  try{if(!keep){keep=new Audio(silentWav());keep.loop=true;keep.setAttribute('playsinline','')}keep.play().catch(()=>{})}catch(e){}
+  try{const s=ac.createBufferSource();s.buffer=ac.createBuffer(1,1,22050);s.connect(ac.destination);s.start(0)}catch(e){}
 }
-addEventListener('pointerdown',e=>{if(!snd.contains(e.target))startMusic()},{capture:true});
-addEventListener('keydown',startMusic,{capture:true});
+function startMusic(){
+  if(muted&&started)return;
+  try{
+    if(!ac)initAudio();
+    unlock();
+    const go=()=>{if(ac.state!=='running')return;if(!started){started=true;muted=false}if(!muted)setStyle(currentView());paintSnd()};
+    const p=ac.resume();if(p&&p.then)p.then(go,()=>{});else go();
+    go();
+  }catch(e){}
+}
+const tap=e=>{if(snd.contains(e.target))return;if(!started||(!muted&&ac&&ac.state!=='running'))startMusic()};
+['click','touchend','pointerup','keydown'].forEach(ev=>addEventListener(ev,tap,{capture:true,passive:true}));
 snd.addEventListener('click',()=>{
   if(!started){startMusic();return}
   muted=!muted;
@@ -827,7 +843,7 @@ snd.addEventListener('click',()=>{
   else{ac.resume();master.gain.linearRampToValueAtTime(1,t+.4);setStyle(currentView())}
   paintSnd();
 });
-document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else if(!muted)ac.resume()});
+document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden){ac.suspend();keep&&keep.pause()}else if(!muted){ac.resume();keep&&keep.play().catch(()=>{})}});
 musicHook=v=>{if(started&&!muted)setStyle(v)};
 paintSnd();
 }
